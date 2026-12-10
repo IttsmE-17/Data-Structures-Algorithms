@@ -196,6 +196,7 @@ def make_input(rng: random.Random, n: int, kind: str) -> list[int]:
         a.sort()
     elif kind == "reversed":
         a.sort(reverse=True)
+        
     return a
 
 

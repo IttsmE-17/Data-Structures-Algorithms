@@ -7,8 +7,6 @@ Efficient quicksort implementation. Time complexity: O(n log n).
 """
 from __future__ import annotations
 
-
-
 def quicksort(data: list[int]) -> list[int]:
     """Sort integers using iterative three-way quicksort.
 
