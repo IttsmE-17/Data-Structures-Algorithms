@@ -54,37 +54,59 @@ POW_BASE = 3
 REPEATS = 5           # повторов на точку (берётся медиана)
 POW_CALLS = 20_000    # вызовов binary_pow на один замер: иначе время неизмеримо мало
 
+
 # ---------------------------------------------------------------------------
 # 1. Алгоритмы (реализуются вручную, без sum/max и встроенного pow)
 # ---------------------------------------------------------------------------
 
 
 def array_sum(a: list[int]) -> int:
-    """Сумма элементов массива. Ожидаемая сложность: TODO (обосновать в отчёте)."""
-    # TODO: реализовать циклом
-    raise NotImplementedError
+    """Сумма элементов массива. Ожидаемая сложность: O(n) (обосновать в отчёте)."""
+    s = 0
+    for x in a:
+        s += x
+    
+    return s
 
 
 def array_max(a: list[int]) -> int:
-    """Максимум массива (массив непуст). Ожидаемая сложность: TODO."""
-    # TODO: реализовать циклом
-    raise NotImplementedError
+    """Максимум массива (массив непуст). Ожидаемая сложность: O(n)."""
+    m = a[0]
+    for x in a:
+        if x > m:
+            m = x
+
+    return m
 
 
 def count_equal_pairs(a: list[int]) -> int:
-    """Число пар (i, j), i < j, таких что a[i] == a[j]. Ожидаемая сложность: TODO."""
-    # TODO: реализовать двойным циклом
-    raise NotImplementedError
+    """Число пар (i, j), i < j, таких что a[i] == a[j]. Ожидаемая сложность: O(n^2)."""
+    k = 0
+    for i in range(len(a)):
+        for j in range(i + 1, len(a)):
+            if a[i] == a[j]:
+                k += 1
+
+    return k
 
 
 def binary_pow(x: int, n: int, mod: int | None = None) -> int:
-    """Бинарное возведение в степень, n >= 0. Ожидаемая сложность: TODO.
+    """Бинарное возведение в степень, n >= 0. Ожидаемая сложность: O(log n).
 
     При заданном mod все умножения выполняются по модулю (результат x**n % mod).
     """
-    # TODO: реализовать через квадрирование; при mod применять % mod после
-    # каждого умножения
-    raise NotImplementedError
+    r = 1
+    while n > 0:
+        if n % 2 == 1:
+            r *= x
+            if mod is not None:
+                r %= mod
+        x *= x
+        if mod is not None:
+            x %= mod
+        n //= 2
+
+    return r
 
 
 # ---------------------------------------------------------------------------
@@ -169,9 +191,36 @@ def self_check() -> None:
         x, n = rng.randint(2, 50), rng.randint(0, 64)
         assert binary_pow(x, n, mod=POW_MOD) == pow(x, n, POW_MOD)
 
-    # TODO: добавить собственные проверки инвариантов и описать их в отчёте
-    # (например: count_equal_pairs на массиве из попарно различных элементов = 0).
+    # Свои инварианты
+    # array_sum:
+    # если добавить элемент x, сумма увеличивается на x
+    a = [1, 2, 3]
+    x = 10
+    assert array_sum(a + [x]) == array_sum(a) + x
+
+    # array_max:
+    # добавление элемента меньшего текущего максимума не меняет максимум
+    a = [3, 7, 2]
+    assert array_max(a + [5]) == array_max(a)
+    # если добавить элемент больше текущего максимума, то он становится новым максимумом
+    assert array_max(a + [10]) == 10
+
+    # сount_equal_pairs:
+    # если в массиве уже есть k элементов со значением x, то добавление ещё одного x создаёт k новых пар
+    a = [1, 1, 2]
+    x = 1
+    old_pairs = count_equal_pairs(a)
+    new_pairs = count_equal_pairs(a + [x])
+    assert new_pairs == old_pairs + 2
+
+    # binary_pow: x^a * x^b = x^(a+b)
+    x = 2
+    a = 3
+    b = 4
+    assert binary_pow(x, a) * binary_pow(x, b) == binary_pow(x, a + b)
     print("self_check: OK")
+
+self_check()
 
 
 # ---------------------------------------------------------------------------
@@ -305,6 +354,13 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path.cwd(),
                     help="каталог для графиков (по умолчанию текущий)")
     args = ap.parse_args()
+
+    VARIANT = args.variant            # номер варианта (закрепляется на первом занятии)
+    SEED = 30 + VARIANT
+    import random
+    random.seed(SEED)
+    import numpy as np
+    np.random.seed(SEED)
 
     data_dir = find_data_dir(args.data)
     check_variant(data_dir, args.variant)
