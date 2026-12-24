@@ -18,6 +18,7 @@ import sys
 import time
 import traceback
 from collections import deque
+import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------------------------
 # 1. Бинарное дерево поиска (реализуется вручную, без сторонних библиотек)
@@ -48,47 +49,123 @@ class BST:
 
     def insert(self, key: int) -> None:
         """Вставка ключа; повторная вставка существующего ключа игнорируется."""
-        # TODO: спуск от корня до свободной позиции с сохранением инварианта
-        raise NotImplementedError
+        if self.root is None:
+            self.root = Node(key)
+            return
+        current = self.root
+        while True:
+            if key == current.key:
+                return
+            if key < current.key:
+                if current.left is None:
+                    current.left = Node(key)
+                    return
+                current = current.left
+            else:
+                if current.right is None:
+                    current.right = Node(key)
+                    return
+                current = current.right
 
     def search(self, key: int) -> bool:
         """Возвращает True, если ключ есть в дереве."""
-        # TODO: спуск от корня со сравнением ключей
-        raise NotImplementedError
+        current = self.root
+
+        while current is not None:
+            if key == current.key:
+                return True
+
+            if key < current.key:
+                current = current.left
+            else:
+                current = current.right
+        return False
 
     def delete(self, key: int) -> None:
-        """Удаление ключа. Обработать три случая:
+        parent = None
+        current = self.root
+        # Ищем удаляемый узел и его родителя
+        while current is not None and current.key != key:
+            parent = current
+            if key < current.key:
+                current = current.left
+            else:
+                current = current.right
+        if current is None:
+            return
+        # два потомка
+        if current.left is not None and current.right is not None:
+            successor_parent = current
+            successor = current.right
+            while successor.left is not None:
+                successor_parent = successor
+                successor = successor.left
 
-        1) лист — просто отцепить от родителя;
-        2) один ребёнок — заменить узел его ребёнком;
-        3) два ребёнка — заменить ключ преемником (минимум правого
-           поддерева) и удалить преемника из правого поддерева.
-        Отсутствующий ключ игнорируется.
-        """
-        # TODO: реализовать все три случая
-        raise NotImplementedError
+            current.key = successor.key
+
+            parent = successor_parent
+            current = successor
+        # не более одного потомка
+        child = current.left if current.left is not None else current.right
+        if parent is None:
+            self.root = child
+        elif parent.left is current:
+            parent.left = child
+        else:
+            parent.right = child
 
     # -- Обходы --------------------------------------------------------------
 
     def in_order(self) -> list[int]:
         """Симметричный обход (лево — узел — право): рекурсивно."""
-        # TODO: для корректного BST результат — возрастающая последовательность
-        raise NotImplementedError
+        result = []
+        def visit(node: Node | None) -> None:
+            if node is None:
+                return
+            visit(node.left)
+            result.append(node.key)
+            visit(node.right)
+        visit(self.root)
+        return result
 
     def pre_order(self) -> list[int]:
         """Прямой обход (узел — лево — право): рекурсивно."""
-        # TODO
-        raise NotImplementedError
+        result = []
+        def visit(node: Node | None) -> None:
+            if node is None:
+                return
+            result.append(node.key)
+            visit(node.left)
+            visit(node.right)
+        visit(self.root)
+        return result
 
     def post_order(self) -> list[int]:
         """Обратный обход (лево — право — узел): рекурсивно."""
-        # TODO
-        raise NotImplementedError
+        result = []
+        def visit(node: Node | None) -> None:
+            if node is None:
+                return
+            visit(node.left)
+            visit(node.right)
+            result.append(node.key)
+        visit(self.root)
+        return result
 
     def level_order(self) -> list[int]:
         """Обход в ширину по уровням: итеративно через очередь (deque)."""
-        # TODO: использовать collections.deque, без рекурсии
-        raise NotImplementedError
+        if self.root is None:
+            return []
+        result = []
+        queue = deque([self.root])
+        while queue:
+            node = queue.popleft()
+            result.append(node.key)
+            if node.left is not None:
+                queue.append(node.left)
+            if node.right is not None:
+                queue.append(node.right)
+        return result
 
     # -- Характеристики дерева ----------------------------------------------
 
@@ -97,13 +174,21 @@ class BST:
 
         Пустое дерево имеет высоту -1, дерево из одного узла — 0.
         """
-        # TODO
-        raise NotImplementedError
+        def calc(node: Node | None) -> int:
+            if node is None:
+                return -1
+            left_height = calc(node.left)
+            right_height = calc(node.right)
+            return 1 + max(left_height, right_height)
+        return calc(self.root)
 
     def size(self) -> int:
         """Число узлов в дереве."""
-        # TODO
-        raise NotImplementedError
+        def count(node: Node | None) -> int:
+            if node is None:
+                return 0
+            return 1 + count(node.left) + count(node.right)
+        return count(self.root)
 
 
 # ---------------------------------------------------------------------------
@@ -134,6 +219,23 @@ def expect_search(tree: BST, key: int, present: bool, where: str) -> None:
     got = tree.search(key)
     expect(got is present, f"{where}: search({key}) вернул {got!r}, ожидалось {present}")
 
+def is_valid_bst(tree: BST) -> bool:
+    def check(node: Node | None, low: int | None, high: int | None) -> bool:
+        if node is None:
+            return True
+
+        if low is not None and node.key <= low:
+            return False
+
+        if high is not None and node.key >= high:
+            return False
+
+        return (
+            check(node.left, low, node.key)
+            and check(node.right, node.key, high)
+        )
+
+    return check(tree.root, None, None)
 
 TRAVERSALS = ("in_order", "pre_order", "post_order", "level_order")
 
@@ -279,6 +381,9 @@ def check_against_reference() -> None:
             got = tree.in_order()
             expect(got == sorted(etalon), f"прогон {run}, команда №{step} {op}: "
                                           f"in_order() = {got}, эталон {sorted(etalon)}")
+            expect(
+            is_valid_bst(tree),
+            f"прогон {run}, команда №{step} {op}: нарушен инвариант BST")
         where = f"прогон {run}, итоговое дерево"
         for k in range(-30, 31):
             expect_search(tree, k, k in etalon, where)
@@ -353,10 +458,15 @@ def bench(fn) -> float:
 def run_benchmarks(seed: int) -> None:
     """Сравнение времени QUERIES поисков в BST и в списке (оператор in)."""
     rng = random.Random(seed)
+    sizes = []
+    heights = []
+    bst_times = []
+    list_times = []
     print(f"{'n':>8} {'h(BST)':>7} {'t_bst, c':>10} {'t_list, c':>10}")
     for n in SIZES:
-        keys = rng.sample(range(10 * n), n)   # случайные ключи без повторов
+        keys = rng.sample(range(10 * n), n)
         queries = [rng.randint(0, 10 * n) for _ in range(QUERIES)]
+
         tree = BST()
         for k in keys:
             tree.insert(k)
@@ -367,10 +477,38 @@ def run_benchmarks(seed: int) -> None:
 
         def search_list() -> None:
             for q in queries:
-                q in keys  # линейный поиск для сравнения
+                q in keys
 
-        print(f"{n:>8} {tree.height():>7} "
-              f"{bench(search_bst):>10.6f} {bench(search_list):>10.6f}")
+        height = tree.height()
+        t_bst = bench(search_bst)
+        t_list = bench(search_list)
+
+        sizes.append(n)
+        heights.append(height)
+        bst_times.append(t_bst)
+        list_times.append(t_list)
+
+        print(f"{n:>8} {height:>7} {t_bst:>10.6f} {t_list:>10.6f}")
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    # 1. время поиска в BST относительно высоты дерева
+    axes[0].plot(heights, bst_times, marker="o")
+    axes[0].set_title("Поиск в BST")
+    axes[0].set_xlabel("Высота дерева h")
+    axes[0].set_ylabel("Время, секунды")
+    axes[0].grid(True)
+
+    # 2. время поиска в списке относительно размера
+    axes[1].plot(sizes, list_times, marker="o")
+    axes[1].set_title("Поиск в списке")
+    axes[1].set_xlabel("Количество элементов n")
+    axes[1].set_ylabel("Время, секунды")
+    axes[1].grid(True)
+
+    fig.tight_layout()
+    fig.savefig("graphs/lab05/lab05_benchmark.png", dpi=150)
+    plt.show()
+
     # TODO: оформить результаты таблицей/графиком в отчёте;
     # TODO: сопоставить рост t_bst с высотой дерева, а t_list — с n;
     # TODO: в отчёте объяснить деградацию BST на упорядоченных ключах
