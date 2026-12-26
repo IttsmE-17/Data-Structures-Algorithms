@@ -22,6 +22,8 @@ import argparse
 import random
 import statistics
 import time
+import os
+import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------------------------
 # 1. Алгоритмы поиска подстрок (реализуются вручную, без re и str.find
@@ -36,7 +38,25 @@ def naive_search(text: str, pattern: str) -> tuple[list[int], int]:
     корректности легко убедиться. Считайте каждое сравнение символов.
     """
     # TODO: двойной цикл; прерывать внутренний цикл при первом несовпадении
-    raise NotImplementedError
+    occurrences = []
+    comparisons = 0
+    n = len(text)
+    m = len(pattern)
+
+    if m == 0 or m > n:
+        return occurrences, comparisons
+    for i in range(n - m + 1):
+        match = True
+        for j in range(m):
+            comparisons += 1
+            if text[i + j] != pattern[j]:
+                match = False
+                break
+        if match:
+            occurrences.append(i)
+
+    return occurrences, comparisons
+
 
 
 def prefix_function(pattern: str) -> list[int]:
@@ -46,7 +66,19 @@ def prefix_function(pattern: str) -> list[int]:
     Ожидаемая сложность построения: TODO (обосновать в отчёте).
     """
     # TODO: реализовать за линейное время (переходы по pi при несовпадении)
-    raise NotImplementedError
+    pi = [0] * len(pattern)
+
+    for i in range(1, len(pattern)):
+        j = pi[i - 1]
+        while j > 0 and pattern[i] != pattern[j]:
+            j = pi[j - 1]
+        if pattern[i] == pattern[j]:
+            j += 1
+        pi[i] = j
+
+    return pi
+
+
 
 
 def kmp_search(text: str, pattern: str) -> tuple[list[int], int]:
@@ -56,7 +88,31 @@ def kmp_search(text: str, pattern: str) -> tuple[list[int], int]:
     перекрывающиеся вхождения не должны теряться.
     """
     # TODO: использовать prefix_function; считать сравнения символов
-    raise NotImplementedError
+    occurrences = []
+    comparisons = 0
+    n = len(text)
+    m = len(pattern)
+
+    if m == 0 or m > n:
+        return occurrences, comparisons
+
+    pi = prefix_function(pattern)
+    j = 0
+
+    for i in range(n):
+        while j > 0 and text[i] != pattern[j]:
+            comparisons += 1
+            j = pi[j - 1]
+        comparisons += 1
+        if text[i] == pattern[j]:
+            j += 1
+        if j == m:
+            occurrences.append(i - m + 1)
+            j = pi[j - 1]
+
+    return occurrences, comparisons
+
+
 
 
 def rabin_karp_search(text: str, pattern: str,
@@ -69,7 +125,42 @@ def rabin_karp_search(text: str, pattern: str,
     Ожидаемая сложность: TODO (средний и худший случаи).
     """
     # TODO: хеш шаблона и первого окна; скользящий пересчёт; проверка окна
-    raise NotImplementedError
+    occurrences = []
+    comparisons = 0
+
+    n = len(text)
+    m = len(pattern)
+
+    if m == 0 or m > n:
+        return occurrences, comparisons
+
+    h = pow(base, m - 1, mod)
+    pattern_hash = 0
+    window_hash = 0
+
+    for i in range(m):
+        pattern_hash = (pattern_hash * base + ord(pattern[i])) % mod
+        window_hash = (window_hash * base + ord(text[i])) % mod
+
+    for i in range(n - m + 1):
+        if pattern_hash == window_hash:
+            match = True
+            for j in range(m):
+                comparisons += 1
+                if text[i + j] != pattern[j]:
+                    match = False
+                    break
+            if match:
+                occurrences.append(i)
+        if i < n - m:
+            window_hash = (
+                base * (window_hash - ord(text[i]) * h)
+                + ord(text[i + m])
+            ) % mod
+
+    return occurrences, comparisons
+
+
 
 
 def bad_char_table(pattern: str) -> dict[str, int]:
@@ -77,7 +168,13 @@ def bad_char_table(pattern: str) -> dict[str, int]:
     последнего вхождения в pattern. Используется Бойером–Муром для сдвига.
     """
     # TODO: один проход по шаблону
-    raise NotImplementedError
+    table = {}
+    for i, char in enumerate(pattern):
+        table[char] = i
+
+    return table
+
+
 
 
 def boyer_moore_search(text: str, pattern: str) -> tuple[list[int], int]:
@@ -89,7 +186,34 @@ def boyer_moore_search(text: str, pattern: str) -> tuple[list[int], int]:
     Ожидаемая сложность: TODO (средний и худший случаи).
     """
     # TODO: использовать bad_char_table; считать сравнения символов
-    raise NotImplementedError
+    occurrences = []
+    comparisons = 0
+
+    n = len(text)
+    m = len(pattern)
+
+    if m == 0 or m > n:
+        return occurrences, comparisons
+
+    table = bad_char_table(pattern)
+    i = 0
+
+    while i <= n - m:
+        j = m - 1
+        while j >= 0:
+            comparisons += 1
+            if text[i + j] != pattern[j]:
+                break
+            j -= 1
+        if j < 0:
+            occurrences.append(i)
+            i += 1
+        else:
+            shift = j - table.get(text[i + j], -1)
+            i += max(1, shift)
+
+    return occurrences, comparisons
+
 
 
 # ---------------------------------------------------------------------------
@@ -148,6 +272,9 @@ def self_check() -> None:
                 f"получено {occ}, ожидалось {expected}"
             )
             assert comparisons >= 0
+    # Проверка коллизии хешей
+    occ, comparisons = rabin_karp_search("ab", "cb", mod=2)
+    assert occ == [] and comparisons > 0        
     print("self_check: OK")
 
 
@@ -203,8 +330,18 @@ def bench(search, text: str, pattern: str) -> float:
         times.append(time.perf_counter() - t0)
     return statistics.median(times)
 
+def median_comparisons(search, text: str, pattern: str) -> int:
+    search(text, pattern)  # прогрев
+    counts = []
+
+    for _ in range(REPEATS):
+        _, comparisons = search(text, pattern)
+        counts.append(comparisons)
+
+    return statistics.median(counts)
 
 def run_benchmarks(seed: int) -> None:
+    os.makedirs("graphs/lab07", exist_ok=True)
     rng = random.Random(seed)
     texts = {
         "малый алфавит (ab)": make_small_alphabet_text(rng, TEXT_SIZE),
@@ -217,18 +354,66 @@ def run_benchmarks(seed: int) -> None:
         ("Бойер–Мур", boyer_moore_search),
     ]
     for text_name, text in texts.items():
+        results = {
+            name: {"lengths": [], "comparisons": [], "time": []}
+            for name, _ in algorithms
+        }
         for m in PATTERN_LENGTHS:
             # шаблон берём из самого текста (вхождение гарантировано)
             # и дополнительно вставляем ещё несколько копий
             start = rng.randrange(0, len(text) - m + 1)
             pattern = text[start:start + m]
             sample = plant_pattern(rng, text, pattern, 5)
+
             print(f"\nТекст: {text_name}, |T| = {len(sample)}, |P| = {m}")
+
             for name, search in algorithms:
-                occurrences, comparisons = search(sample, pattern)
+                occurrences, _ = search(sample, pattern)
+                comparisons = median_comparisons(search, sample, pattern)
                 t = bench(search, sample, pattern)
+
                 print(f"  {name:<12} вхождений = {len(occurrences):>5}  "
                       f"сравнений = {comparisons:>10}  t = {t:.6f} c")
+                results[name]["lengths"].append(m)
+                results[name]["comparisons"].append(comparisons)
+                results[name]["time"].append(t)
+
+        for metric in ("comparisons", "time"):
+            plt.figure(figsize=(10, 6))
+
+            for name, _ in algorithms:
+                plt.plot(
+                    results[name]["lengths"],
+                    results[name][metric],
+                    marker="o",
+                    label=name
+                )
+
+            plt.xlabel("Длина шаблона")
+            plt.xticks(PATTERN_LENGTHS)
+            plt.yscale("log")
+
+            if metric == "comparisons":
+                plt.ylabel("Количество сравнений символов")
+                plt.title(f"Сравнения — {text_name}")
+            else:
+                plt.ylabel("Время поиска, с")
+                plt.title(f"Время — {text_name}")
+
+            plt.grid(True)
+            plt.legend()
+            plt.tight_layout()
+
+            prefix = (
+                "small_alphabet"
+                if text_name == "малый алфавит (ab)"
+                else "natural"
+            )
+
+            filename = f"{prefix}_{metric}.png"
+            plt.savefig("graphs/lab07/" + filename, dpi=150)
+            plt.close()
+            print(f"График сохранён: {filename}")
     # TODO: свести результаты в таблицы/графики (сравнения и время
     #       в зависимости от длины шаблона и типа текста);
     # TODO: сопоставить наблюдения с теоретическими оценками и написать

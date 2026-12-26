@@ -84,7 +84,6 @@ class BST:
     def delete(self, key: int) -> None:
         parent = None
         current = self.root
-        # Ищем удаляемый узел и его родителя
         while current is not None and current.key != key:
             parent = current
             if key < current.key:
@@ -105,7 +104,7 @@ class BST:
 
             parent = successor_parent
             current = successor
-        # не более одного потомка
+        # один потомок
         child = current.left if current.left is not None else current.right
         if parent is None:
             self.root = child
